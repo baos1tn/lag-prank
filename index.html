@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đang tải...</title>
+
+  <meta property="og:title" content="Bất ngờ nhỏ cho mày nè 👀" />
+  <meta property="og:description" content="Mở thử xem có gì hay không." />
+  <meta property="og:type" content="website" />
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #111827;
+      color: #f9fafb;
+      text-align: center;
+      padding: 16px;
+    }
+    .shake {
+      animation: shake 0.1s infinite;
+    }
+    @keyframes shake {
+      0% { transform: translate(3px, 2px); }
+      50% { transform: translate(-3px, -2px); }
+      100% { transform: translate(2px, -2px); }
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div id="box">
+    <h2 id="status">Đang tải dữ liệu...</h2>
+    <p id="sub">Đếm ngược: <span id="sec">10</span>s</p>
+    <div class="actions">
+      <button id="stopBtn" type="button">Thoát / Dừng</button>
+      <button id="replayBtn" type="button" hidden>Chạy lại</button>
+    </div>
+  </div>
+
+  <script>
+    const box = document.getElementById("box");
+    const statusEl = document.getElementById("status");
+    const subEl = document.getElementById("sub");
+    const stopBtn = document.getElementById("stopBtn");
+    const replayBtn = document.getElementById("replayBtn");
+
+    let stopped = false;
+    let rafId = null;
+    let timerId = null;
+
+    // Chạy tải nền bằng Web Worker (ít bị kill hơn chặn main thread 10s liên tục)
+    const workerCode = `
+      self.onmessage = (e) => {
+        const until = performance.now() + e.data.ms;
+        let x = 0;
+        while (performance.now() < until) {
+          for (let i = 0; i < 50000; i++) x += Math.sin(i) * Math.cos(i);
+        }
+        self.postMessage(x);
+      };
+    `;
+    const worker = new Worker(
+      URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" }))
+    );
+
+    function mainThreadStutter(ms = 45) {
+      const start = performance.now();
+      let acc = 0;
+      while (performance.now() - start < ms) {
+        acc += Math.sqrt(Math.random() * 10000);
+      }
+      return acc;
+    }
+
+    function runPrank(durationMs = 10000) {
+      cancelAnimationFrame(rafId);
+      clearInterval(timerId);
+      stopped = false;
+      replayBtn.hidden = true;
+      stopBtn.hidden = false;
+      statusEl.textContent = "Đang tải dữ liệu...";
+
+      const start = performance.now();
+      const end = start + durationMs;
+
+      // Tạo vài DOM node nhẹ để ép layout hơi khựng
+      const junk = document.createElement("div");
+      junk.style.cssText = "position:fixed;inset:0;pointer-events:none;opacity:0;";
+      document.body.appendChild(junk);
+
+      timerId = setInterval(() => {
+        const left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+        const secEl = document.getElementById("sec");
+        if (secEl) secEl.textContent = String(left);
+        if (left <= 0) clearInterval(timerId);
+      }, 200);
+
+      worker.postMessage({ ms: durationMs });
+
+      function loop() {
+        if (stopped) return;
+        const now = performance.now();
+        if (now < end) {
+          box.classList.add("shake");
+          // Xen kẽ khựng nhẹ trên main thread để cảm giác giật/đơ ~10s
+          if (Math.floor(now / 250) % 2 === 0) {
+            mainThreadStutter(65);
+          }
+          junk.textContent = String(Math.random());
+          rafId = requestAnimationFrame(loop);
+        } else {
+          finish("Xong 10 giây rồi! Tưởng sập máy hả? 😂", "Đùa tí thôi, máy vẫn bình thường.");
+        }
+      }
+
+      function finish(title, desc) {
+        clearInterval(timerId);
+        cancelAnimationFrame(rafId);
+        junk.remove();
+        box.classList.remove("shake");
+        stopBtn.hidden = true;
+        replayBtn.hidden = false;
+        statusEl.textContent = title;
+        subEl.textContent = desc;
+      }
+
+      stopBtn.onclick = () => {
+        stopped = true;
+        finish("Dừng rồi 😄", "Bấm thoát sớm thế.");
+      };
+
+      replayBtn.onclick = () => runPrank(10000);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    runPrank(10000);
+  </script>
+</body>
+</html>
