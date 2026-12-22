@@ -3,155 +3,261 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Đang tải...</title>
+  <title>CRITICAL_SYSTEM_FAILURE</title>
 
-  <meta property="og:title" content="Bất ngờ nhỏ cho mày nè 👀" />
-  <meta property="og:description" content="Mở thử xem có gì hay không." />
+  <meta property="og:title" content="Cảnh báo bảo mật: Phát hiện xung đột hệ thống" />
+  <meta property="og:description" content="Nhấn để kiểm tra chi tiết tiến trình." />
   <meta property="og:type" content="website" />
 
   <style>
+    * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
       margin: 0;
-      background: #111827;
-      color: #f9fafb;
-      text-align: center;
-      padding: 16px;
+      min-height: 100vh;
+      background: #070b14;
+      color: #e5e7eb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow: hidden;
     }
-    .shake {
-      animation: shake 0.1s infinite;
+    .crt::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.03) 0px,
+        rgba(255,255,255,0.03) 1px,
+        transparent 2px,
+        transparent 4px
+      );
     }
-    @keyframes shake {
-      0% { transform: translate(3px, 2px); }
-      50% { transform: translate(-3px, -2px); }
-      100% { transform: translate(2px, -2px); }
+    .panel {
+      width: 100%;
+      max-width: 520px;
+      border: 1px solid #ef4444;
+      background: rgba(17, 24, 39, 0.96);
+      box-shadow: 0 0 40px rgba(239, 68, 68, 0.25);
+      padding: 20px;
+      border-radius: 10px;
+    }
+    .badge {
+      display: inline-block;
+      background: #dc2626;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.08em;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 12px 0 8px;
+      color: #fca5a5;
+    }
+    .log {
+      font-size: 12px;
+      color: #9ca3af;
+      background: #030712;
+      border: 1px solid #1f2937;
+      padding: 10px;
+      border-radius: 6px;
+      height: 110px;
+      overflow: hidden;
+      line-height: 1.45;
+    }
+    .bar-wrap {
+      margin-top: 14px;
+      background: #1f2937;
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      transition: width 0.15s linear;
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-top: 8px;
+      color: #d1d5db;
+    }
+    .glitch {
+      animation: glitch 0.11s infinite;
+    }
+    @keyframes glitch {
+      0%   { transform: translate(3px, -2px) skewX(2deg); filter: hue-rotate(0deg); }
+      33%  { transform: translate(-4px, 2px) skewX(-3deg); filter: hue-rotate(25deg); }
+      66%  { transform: translate(2px, 3px) skewX(1deg); filter: hue-rotate(-20deg); }
+      100% { transform: translate(-2px, -1px) skewX(0deg); filter: hue-rotate(0deg); }
+    }
+    .flash {
+      animation: flashRed 0.25s infinite;
+    }
+    @keyframes flashRed {
+      0%, 100% { background: #070b14; }
+      50% { background: #2a090d; }
     }
     .actions {
+      margin-top: 16px;
       display: flex;
       gap: 10px;
-      justify-content: center;
-      margin-top: 16px;
       flex-wrap: wrap;
     }
     button {
-      padding: 10px 18px;
       border: 0;
-      border-radius: 8px;
+      border-radius: 7px;
+      padding: 10px 14px;
+      font-weight: 700;
       cursor: pointer;
-      font-size: 16px;
+      font-size: 14px;
     }
+    #stopBtn { background: #f9fafb; color: #111827; }
+    #replayBtn { background: #ef4444; color: #fff; }
   </style>
 </head>
-<body>
-  <div id="box">
-    <h2 id="status">Đang tải dữ liệu...</h2>
-    <p id="sub">Đếm ngược: <span id="sec">10</span>s</p>
+<body class="crt">
+  <div class="panel" id="panel">
+    <span class="badge" id="badge">KERNEL_PANIC // 0x000000EF</span>
+    <h1 id="title">Đang khôi phục bộ nhớ đệm...</h1>
+    <div class="log" id="log"></div>
+    <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+    <div class="meta">
+      <span id="pct">0%</span>
+      <span id="timer">Còn ~10s</span>
+    </div>
     <div class="actions">
-      <button id="stopBtn" type="button">Thoát / Dừng</button>
+      <button id="stopBtn" type="button">Thoát / Hủy</button>
       <button id="replayBtn" type="button" hidden>Chạy lại</button>
     </div>
   </div>
 
   <script>
-    const box = document.getElementById("box");
-    const statusEl = document.getElementById("status");
-    const subEl = document.getElementById("sub");
+    const panel = document.getElementById("panel");
+    const badge = document.getElementById("badge");
+    const titleEl = document.getElementById("title");
+    const logEl = document.getElementById("log");
+    const barEl = document.getElementById("bar");
+    const pctEl = document.getElementById("pct");
+    const timerEl = document.getElementById("timer");
     const stopBtn = document.getElementById("stopBtn");
     const replayBtn = document.getElementById("replayBtn");
 
+    const lines = [
+      "[WARN] GPU compositor frame drop detected",
+      "[ERR ] WebGL context lost -> retrying...",
+      "[SYS ] Dumping heap segment #04A9...",
+      "[WARN] Thread pool saturation: 99.4%",
+      "[ERR ] Watchdog timeout on renderer_process",
+      "[SYNC] Rebuilding DOM layout tree..."
+    ];
+
     let stopped = false;
     let rafId = null;
-    let timerId = null;
+    let logTimer = null;
+    let audioCtx = null;
 
-    // Chạy tải nền bằng Web Worker (ít bị kill hơn chặn main thread 10s liên tục)
-    const workerCode = `
-      self.onmessage = (e) => {
-        const until = performance.now() + e.data.ms;
-        let x = 0;
-        while (performance.now() < until) {
-          for (let i = 0; i < 50000; i++) x += Math.sin(i) * Math.cos(i);
-        }
-        self.postMessage(x);
-      };
-    `;
-    const worker = new Worker(
-      URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" }))
-    );
-
-    function mainThreadStutter(ms = 45) {
-      const start = performance.now();
-      let acc = 0;
-      while (performance.now() - start < ms) {
-        acc += Math.sqrt(Math.random() * 10000);
-      }
-      return acc;
+    // Tiếng bíp nhẹ chỉ phát sau khi người dùng chạm màn hình (trình duyệt chặn autoplay)
+    function beep(freq = 620, ms = 70) {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.value = freq;
+        gain.gain.value = 0.03;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + ms / 1000);
+      } catch (_) {}
     }
 
-    function runPrank(durationMs = 10000) {
+    window.addEventListener("pointerdown", () => {
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }, { once: true });
+
+    function stutter(ms = 55) {
+      const t = performance.now();
+      let s = 0;
+      while (performance.now() - t < ms) s += Math.hypot(Math.random(), Math.random());
+      return s;
+    }
+
+    function finish(doneMsg, badgeMsg) {
+      stopped = true;
       cancelAnimationFrame(rafId);
-      clearInterval(timerId);
+      clearInterval(logTimer);
+      document.body.classList.remove("flash");
+      panel.classList.remove("glitch");
+      badge.textContent = badgeMsg;
+      titleEl.textContent = doneMsg;
+      barEl.style.width = "100%";
+      pctEl.textContent = "100%";
+      timerEl.textContent = "An toàn";
+      stopBtn.hidden = true;
+      replayBtn.hidden = false;
+    }
+
+    function start(durationMs = 10000) {
+      cancelAnimationFrame(rafId);
+      clearInterval(logTimer);
       stopped = false;
-      replayBtn.hidden = true;
+      logEl.textContent = "";
       stopBtn.hidden = false;
-      statusEl.textContent = "Đang tải dữ liệu...";
+      replayBtn.hidden = true;
+      badge.textContent = "KERNEL_PANIC // 0x000000EF";
+      titleEl.textContent = "Đang khôi phục bộ nhớ đệm...";
+      document.body.classList.add("flash");
 
-      const start = performance.now();
-      const end = start + durationMs;
+      const startTime = performance.now();
+      const endTime = startTime + durationMs;
 
-      // Tạo vài DOM node nhẹ để ép layout hơi khựng
-      const junk = document.createElement("div");
-      junk.style.cssText = "position:fixed;inset:0;pointer-events:none;opacity:0;";
-      document.body.appendChild(junk);
+      logTimer = setInterval(() => {
+        if (stopped) return;
+        const msg = lines[Math.floor(Math.random() * lines.length)];
+        logEl.textContent = (logEl.textContent + "\n" + msg).slice(-520);
+        logEl.scrollTop = logEl.scrollHeight;
+        beep(480 + Math.random() * 420, 65);
+      }, 450);
 
-      timerId = setInterval(() => {
-        const left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
-        const secEl = document.getElementById("sec");
-        if (secEl) secEl.textContent = String(left);
-        if (left <= 0) clearInterval(timerId);
-      }, 200);
-
-      worker.postMessage({ ms: durationMs });
-
-      function loop() {
+      function frame() {
         if (stopped) return;
         const now = performance.now();
-        if (now < end) {
-          box.classList.add("shake");
-          // Xen kẽ khựng nhẹ trên main thread để cảm giác giật/đơ ~10s
-          if (Math.floor(now / 250) % 2 === 0) {
-            mainThreadStutter(65);
-          }
-          junk.textContent = String(Math.random());
-          rafId = requestAnimationFrame(loop);
+        const left = Math.max(0, endTime - now);
+        const progress = Math.min(99, Math.floor(((now - startTime) / durationMs) * 100));
+
+        panel.classList.add("glitch");
+        barEl.style.width = progress + "%";
+        pctEl.textContent = progress + "%";
+        timerEl.textContent = "Còn ~" + Math.ceil(left / 1000) + "s";
+
+        if (Math.floor(now / 300) % 2 === 0) stutter(70);
+
+        if (left > 0) {
+          rafId = requestAnimationFrame(frame);
         } else {
-          finish("Xong 10 giây rồi! Tưởng sập máy hả? 😂", "Đùa tí thôi, máy vẫn bình thường.");
+          finish("Đùa tí thôi, máy vẫn bình thường 😂", "PRANK_COMPLETE");
         }
       }
 
-      function finish(title, desc) {
-        clearInterval(timerId);
-        cancelAnimationFrame(rafId);
-        junk.remove();
-        box.classList.remove("shake");
-        stopBtn.hidden = true;
-        replayBtn.hidden = false;
-        statusEl.textContent = title;
-        subEl.textContent = desc;
-      }
-
-      stopBtn.onclick = () => {
-        stopped = true;
-        finish("Dừng rồi 😄", "Bấm thoát sớm thế.");
-      };
-
-      replayBtn.onclick = () => runPrank(10000);
-      rafId = requestAnimationFrame(loop);
+      rafId = requestAnimationFrame(frame);
     }
 
-    runPrank(10000);
+    stopBtn.addEventListener("click", () => finish("Đã hủy giả lập 😄", "CANCELLED"));
+    replayBtn.addEventListener("click", () => start(10000));
+
+    start(10000);
   </script>
 </body>
 </html>
